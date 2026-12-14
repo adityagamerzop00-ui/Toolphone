@@ -48,7 +48,7 @@ class HermesClient(private val prefs: Prefs) {
 
         http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            if (resp.code == 401) error("Hermes rejected the API key")
+            if (resp.code == 401) error(if (prefs.brain == "local") "Hermes key mismatch. Stop Hermes, then Install / start again" else "Hermes rejected the API key")
             if (!resp.isSuccessful) error("Hermes HTTP ${resp.code}")
             return JSONObject(text)
                 .getJSONArray("choices").getJSONObject(0)
@@ -58,7 +58,10 @@ class HermesClient(private val prefs: Prefs) {
 
     /** Quick check used by the Test button. */
     fun health(): Boolean {
-        val req = Request.Builder().url(prefs.hermesUrl() + "/health").build()
+        // /v1/models needs the key, so this also proves we reach OUR Hermes with the right key.
+        val req = Request.Builder().url(prefs.hermesUrl() + "/v1/models")
+            .apply { if (prefs.hermesKey().isNotEmpty()) header("Authorization", "Bearer ${prefs.hermesKey()}") }
+            .build()
         return try { http.newCall(req).execute().use { it.isSuccessful } } catch (e: Exception) { false }
     }
 }

@@ -33,7 +33,7 @@ object HermesState {
 class HermesRuntime(private val context: Context) {
 
     companion object {
-        const val PORT = 8642
+        const val PORT = 18642 // own port, so a Termux Hermes on 8642 never clashes
         private val ROOTFS_URLS = listOf(
             "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
             "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.4-base-arm64.tar.gz",
