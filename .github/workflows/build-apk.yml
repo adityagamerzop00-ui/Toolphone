@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,3 +35,11 @@ jobs:
         with:
           name: hermes-voice-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish APK to the "apk-latest" release (direct phone download)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk hermes-voice.apk
+          gh release delete apk-latest -y --cleanup-tag || true
+          gh release create apk-latest hermes-voice.apk --title "Latest APK (debug, untested)" --notes "Built from ${GITHUB_SHA::7}. Install: download hermes-voice.apk, allow install from this source."
