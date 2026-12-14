@@ -42,13 +42,43 @@ class WakeWordEngine(
         recognizer = null
     }
 
+    /**
+     * Returns the index just after the wake word in [text], or -1.
+     * Fuzzy, because the offline model may hear "Jarvis" as "jervis" or "jar vis".
+     */
     private fun findWake(text: String): Int {
-        val t = " " + text.lowercase() + " "
+        val lower = text.lowercase()
+        val words = Regex("\\S+").findAll(lower).toList()
         for (w in wakeWords) {
-            val idx = t.indexOf(" $w ")
-            if (idx >= 0) return idx + w.length // end of the wake word in the original text
+            val wj = w.replace(" ", "")
+            for (i in words.indices) {
+                // single word, or two adjacent words glued ("jar vis")
+                if (close(words[i].value, wj)) return words[i].range.last + 1
+                if (i + 1 < words.size && close(words[i].value + words[i + 1].value, wj))
+                    return words[i + 1].range.last + 1
+            }
         }
         return -1
+    }
+
+    private fun close(heard: String, wake: String): Boolean {
+        if (heard == wake) return true
+        if (wake.length < 4) return false
+        val d = lev(heard, wake)
+        return d <= 1 || (wake.length >= 6 && d <= 2 && heard.firstOrNull() == wake.firstOrNull())
+    }
+
+    private fun lev(a: String, b: String): Int {
+        val dp = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = dp[0]; dp[0] = i
+            for (j in 1..b.length) {
+                val tmp = dp[j]
+                dp[j] = minOf(dp[j] + 1, dp[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = tmp
+            }
+        }
+        return dp[b.length]
     }
 
     override fun onPartialResult(hypothesis: String?) {

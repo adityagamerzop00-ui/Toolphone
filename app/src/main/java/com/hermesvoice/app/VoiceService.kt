@@ -28,7 +28,8 @@ import org.vosk.Model
 
 /**
  * The 24x7 loop, as a microphone foreground service (keeps the mic while the phone is locked):
- *   wake word (Vosk, offline) -> command (speech recognizer) -> Hermes API -> TTS -> back to wake word.
+ *   wake word (Vosk, offline) -> conversation mode (speech recognizer, no wake word needed for
+ *   [Prefs.activeMinutes]) -> brain (built-in AI or Hermes) -> spoken reply -> back to wake word.
  */
 class VoiceService : Service() {
 
@@ -38,6 +39,9 @@ class VoiceService : Service() {
         private const val CHANNEL_ALERT = "alerts"
         private const val NOTIF_ID = 1
         const val ACTION_STOP = "com.hermesvoice.app.STOP"
+        const val ACTION_SPEAK = "com.hermesvoice.app.SPEAK"
+        private val END_WORDS = listOf("bye", "goodbye", "stop", "bas", "bas karo", "chup", "so jao",
+            "thank you", "thanks", "बस", "बस करो", "चुप", "सो जाओ", "रुक जाओ", "धन्यवाद", "बाय", "थैंक यू")
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, VoiceService::class.java))
@@ -50,6 +54,7 @@ class VoiceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var prefs: Prefs
     private lateinit var hermes: HermesClient
+    private lateinit var brain: Brain
     private lateinit var speaker: Speaker
     private lateinit var command: CommandListener
     private var model: Model? = null
@@ -57,6 +62,9 @@ class VoiceService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var busy = false
     private var started = false
+    /** Conversation mode: until this time, the user can talk without the wake word. */
+    private var activeUntil = 0L
+    private var endRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -64,7 +72,8 @@ class VoiceService : Service() {
         super.onCreate()
         prefs = Prefs(this)
         hermes = HermesClient(prefs)
-        speaker = Speaker(this)
+        brain = Brain(prefs, Tools(this, prefs) { endRequested = true })
+        speaker = Speaker(this, prefs, scope)
         command = CommandListener(this)
         createChannels()
         LibVosk.setLogLevel(LogLevel.WARNINGS)
@@ -76,6 +85,16 @@ class VoiceService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_SPEAK && started) {
+            val text = intent.getStringExtra("text").orEmpty()
+            if (!busy) {
+                busy = true
+                wake?.stop()
+                speaker.speak(text, prefs.language) { startWake() }
+            }
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_SPEAK && !prefs.enabled) { stopSelf(); return START_NOT_STICKY }
         try {
             ServiceCompat.startForeground(
                 this, NOTIF_ID, buildNotification("Listening for \"${prefs.wakeWords().firstOrNull()}\""),
@@ -100,10 +119,10 @@ class VoiceService : Service() {
     private fun loadModelAndListen() {
         scope.launch {
             try {
-                if (!ModelManager.isReady(this@VoiceService, prefs.language))
+                if (!ModelManager.isReady(this@VoiceService, prefs.wakeModelLanguage()))
                     VoiceState.set("Downloading offline voice model (one time)…")
                 val dir = withContext(Dispatchers.IO) {
-                    ModelManager.ensure(this@VoiceService, prefs.language) { pct ->
+                    ModelManager.ensure(this@VoiceService, prefs.wakeModelLanguage()) { pct ->
                         VoiceState.set("Downloading voice model… $pct%")
                     }
                 }
@@ -143,48 +162,83 @@ class VoiceService : Service() {
         if (busy) return
         busy = true
         wake?.stop() // free the mic
-        if (inlineCommand != null) {
-            sendToHermes(inlineCommand)
-            return
-        }
+        endRequested = false
+        activeUntil = System.currentTimeMillis() + prefs.activeMinutes * 60_000L
+        if (inlineCommand != null) { handle(inlineCommand); return }
         beep()
-        VoiceState.set("Bolo… (listening for your command)")
-        updateNotification("Listening for your command…")
         if (!command.isAvailable()) {
             speaker.speak("Speech recognition is not available on this phone.", prefs.language) { startWake() }
             return
         }
-        // Small delay so the beep is not captured as speech.
+        scope.launch { kotlinx.coroutines.delay(250); listenForCommand(quiet = false) }
+    }
+
+    private fun conversationActive() = System.currentTimeMillis() < activeUntil
+
+    /** Listens for the next thing the user says. Loops quietly while conversation mode is on. */
+    private fun listenForCommand(quiet: Boolean) {
+        val left = ((activeUntil - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0)
+        VoiceState.set(if (quiet) "Active — bas bolo (${left + 1} min)" else "Bolo… (listening)")
+        updateNotification(if (quiet) "Active — just talk, no wake word needed" else "Listening for your command…")
+        command.listen(prefs.language, quiet,
+            onText = { text -> handle(text) },
+            onFail = { reason ->
+                Log.i(TAG, "command: $reason")
+                if (conversationActive()) {
+                    val wait = if (reason == "nomatch") 150L else 1000L
+                    scope.launch { kotlinx.coroutines.delay(wait); if (busy) listenForCommand(quiet = true) }
+                } else endConversation()
+            })
+    }
+
+    private fun handle(text: String) {
+        val t = text.trim().lowercase().trimEnd('.', '!', '?', '।')
+        if (END_WORDS.any { t == it || t == "ok $it" || t == "okay $it" }) {
+            val bye = if (prefs.language.startsWith("hi")) "ठीक है, जब ज़रूरत हो बुला लेना।" else "Okay, call me when you need me."
+            speaker.speak(bye, prefs.language) { endConversation() }
+            return
+        }
+        VoiceState.set("Soch raha hoon: \"$text\"")
+        updateNotification("Thinking: $text")
         scope.launch {
-            kotlinx.coroutines.delay(250)
-            command.listen(prefs.language,
-                onText = { text -> sendToHermes(text) },
-                onFail = { reason ->
-                    Log.i(TAG, "command fail $reason")
-                    startWake()
-                })
+            val reply = try {
+                withContext(Dispatchers.IO) {
+                    if (prefs.brain == "hermes") hermes.ask(text) else brain.ask(text)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "brain", e)
+                errorLine(e)
+            }
+            VoiceState.exchange(text, reply)
+            updateNotification(reply.take(120))
+            speaker.speak(reply, prefs.language) {
+                if (endRequested) { endConversation(); return@speak }
+                activeUntil = maxOf(activeUntil, System.currentTimeMillis() + prefs.activeMinutes * 60_000L)
+                if (conversationActive()) listenForCommand(quiet = true) else endConversation()
+            }
         }
     }
 
-    private fun sendToHermes(text: String) {
-        VoiceState.set("Hermes is working: \"$text\"")
-        updateNotification("Working: $text")
-        scope.launch {
-            val reply = try {
-                withContext(Dispatchers.IO) { hermes.ask(text) }
-            } catch (e: Exception) {
-                Log.e(TAG, "hermes", e)
-                if (prefs.language.startsWith("hi"))
-                    "Hermes se connect nahi ho paaya. Check karo ki Termux mein hermes gateway chal raha hai."
-                else "I couldn't reach Hermes. Make sure hermes gateway is running."
-            }
-            VoiceState.exchange(text, reply)
-            updateNotification("Speaking…")
-            speaker.speak(reply, prefs.language) {
-                // TTS callback arrives on a binder thread; hop back to main.
-                scope.launch { startWake() }
-            }
+    private fun errorLine(e: Exception): String {
+        val hi = prefs.language.startsWith("hi")
+        val m = e.message.orEmpty()
+        return when {
+            prefs.brain == "hermes" ->
+                if (hi) "Hermes server se connect nahi ho paaya." else "I couldn't reach the Hermes server."
+            m.contains("429") ->
+                if (hi) "Free limit abhi khatam ho gayi hai, thodi der baad try karo." else "The free limit is used up for now, try again in a bit."
+            m.contains("401") || m.contains("403") ->
+                if (hi) "API key galat lag rahi hai, ek baar app mein check karo." else "The API key looks wrong, please check it in the app."
+            else -> if (hi) "Internet ya AI se connect nahi ho paaya, phir se bolo." else "I couldn't reach the AI, please try again."
         }
+    }
+
+    private fun endConversation() {
+        activeUntil = 0L
+        endRequested = false
+        command.cancel()
+        brain.resetConversation()
+        startWake()
     }
 
     private fun beep() {
@@ -245,6 +299,7 @@ class VoiceService : Service() {
 
     override fun onDestroy() {
         command.cancel()
+        command.unmute()
         wake?.stop()
         model?.close()
         speaker.shutdown()

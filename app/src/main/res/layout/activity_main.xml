@@ -32,11 +32,13 @@
             android:layout_marginTop="4dp"
             android:textSize="14sp" />
 
+        <!-- 1. Wake word -->
+        <TextView style="@style/Section" android:text="1. Wake word &amp; language" />
+
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:hint="Wake word (e.g. Friday, Max, Bhai). Add variants with commas">
+            android:hint="Wake word (any name, e.g. Jarvis, Friday). Variants with commas">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/wakeWord"
                 android:layout_width="match_parent"
@@ -51,42 +53,153 @@
             android:layout_marginTop="8dp"
             android:orientation="horizontal">
             <RadioButton
-                android:id="@+id/langEn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="English (India)" />
-            <RadioButton
                 android:id="@+id/langHi"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="हिंदी / Hinglish" />
+            <RadioButton
+                android:id="@+id/langEn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:text="हिंदी" />
+                android:text="English" />
         </RadioGroup>
 
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Hermes server URL">
+            android:hint="Stay awake after wake word (minutes)">
             <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/serverUrl"
+                android:id="@+id/activeMinutes"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textUri" />
+                android:inputType="number" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.textfield.TextInputLayout
+        <!-- 2. Brain -->
+        <TextView style="@style/Section" android:text="2. AI brain" />
+
+        <RadioGroup
+            android:id="@+id/brain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/brainBuiltin"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Built-in AI (no Termux needed)" />
+            <RadioButton
+                android:id="@+id/brainHermes"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hermes Agent server (advanced)" />
+        </RadioGroup>
+
+        <LinearLayout
+            android:id="@+id/builtinBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Free Gemini API key (needed)">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/geminiKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <Button
+                android:id="@+id/getKey"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Get free Gemini key →" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Free Groq key (optional backup)">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/groqKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/hermesBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Hermes server URL">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/serverUrl"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textUri" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Hermes API_SERVER_KEY">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/apiKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <!-- 3. Voice -->
+        <TextView style="@style/Section" android:text="3. Voice" />
+
+        <RadioGroup
+            android:id="@+id/voiceMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <RadioButton
+                android:id="@+id/voiceHuman"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Human voice" />
+            <RadioButton
+                android:id="@+id/voicePhone"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:text="Phone voice" />
+        </RadioGroup>
+
+        <Spinner
+            android:id="@+id/voiceName"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <Button
+            android:id="@+id/test"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="API_SERVER_KEY from ~/.hermes/.env">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/apiKey"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textPassword" />
-        </com.google.android.material.textfield.TextInputLayout>
+            android:text="Test: talk to me" />
 
+        <!-- 4. Start -->
         <Button
             android:id="@+id/toggle"
             android:layout_width="match_parent"
@@ -94,12 +207,7 @@
             android:layout_marginTop="16dp"
             android:text="Start listening 24x7" />
 
-        <Button
-            android:id="@+id/testHermes"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Test Hermes connection" />
+        <TextView style="@style/Section" android:text="4. Keep it alive (one time)" />
 
         <Button
             android:id="@+id/battery"
@@ -115,11 +223,18 @@
             android:layout_height="wrap_content"
             android:text="Xiaomi / HyperOS Autostart" />
 
+        <Button
+            android:id="@+id/overlay"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow opening apps (Display over other apps)" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="HyperOS tip: open Recents, long-press this app and tap the lock icon so it is never killed.\n\nPowered by Hermes Agent (Nous Research, MIT License). Not affiliated with Nous Research or Marvel."
+            android:text="HyperOS tip: open Recents, long-press this app and tap the lock icon so it is never killed.\n\nAdvanced brain option uses Hermes Agent (Nous Research, MIT License). Not affiliated with Nous Research, Google or Marvel."
             android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

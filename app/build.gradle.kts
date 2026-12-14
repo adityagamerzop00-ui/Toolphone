@@ -11,12 +11,25 @@ android {
         applicationId = "com.hermesvoice.app"   // change when the brand name is final
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // Fixed test key (committed on purpose) so each new APK installs over the old one.
+    // Not for Play Store: release signing gets its own private key later.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("debug") }
         release {
             isMinifyEnabled = false
         }

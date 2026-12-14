@@ -10,9 +10,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +33,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var serverUrl: EditText
     private lateinit var apiKey: EditText
     private lateinit var language: RadioGroup
+    private lateinit var brain: RadioGroup
+    private lateinit var voiceMode: RadioGroup
+    private lateinit var voiceName: Spinner
+    private lateinit var geminiKey: EditText
+    private lateinit var groqKey: EditText
+    private lateinit var activeMinutes: EditText
     private lateinit var toggle: Button
+    private var testSpeaker: Speaker? = null
+
+    private val voices = listOf(
+        "Puck" to "Puck (male, upbeat)", "Charon" to "Charon (male, calm)", "Orus" to "Orus (male, firm)",
+        "Fenrir" to "Fenrir (male, excited)", "Achird" to "Achird (friendly)", "Sadachbia" to "Sadachbia (lively)",
+        "Kore" to "Kore (female, firm)", "Aoede" to "Aoede (female, breezy)", "Leda" to "Leda (female, young)",
+        "Sulafat" to "Sulafat (female, warm)", "Despina" to "Despina (female, smooth)")
 
     private val askPerms = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -48,12 +64,27 @@ class MainActivity : AppCompatActivity() {
         serverUrl = findViewById(R.id.serverUrl)
         apiKey = findViewById(R.id.apiKey)
         language = findViewById(R.id.language)
+        brain = findViewById(R.id.brain)
+        voiceMode = findViewById(R.id.voiceMode)
+        voiceName = findViewById(R.id.voiceName)
+        geminiKey = findViewById(R.id.geminiKey)
+        groqKey = findViewById(R.id.groqKey)
+        activeMinutes = findViewById(R.id.activeMinutes)
         toggle = findViewById(R.id.toggle)
 
         wakeWord.setText(prefs.wakeWord)
         serverUrl.setText(prefs.serverUrl)
         apiKey.setText(prefs.apiKey)
+        geminiKey.setText(prefs.geminiKey)
+        groqKey.setText(prefs.groqKey)
+        activeMinutes.setText(prefs.activeMinutes.toString())
         language.check(if (prefs.language.startsWith("hi")) R.id.langHi else R.id.langEn)
+        brain.check(if (prefs.brain == "hermes") R.id.brainHermes else R.id.brainBuiltin)
+        voiceMode.check(if (prefs.voiceMode == "phone") R.id.voicePhone else R.id.voiceHuman)
+        voiceName.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voices.map { it.second })
+        voiceName.setSelection(voices.indexOfFirst { it.first == prefs.voiceName }.coerceAtLeast(0))
+        brain.setOnCheckedChangeListener { _, _ -> renderBrain() }
+        renderBrain()
 
         toggle.setOnClickListener {
             if (prefs.enabled) {
@@ -65,7 +96,17 @@ class MainActivity : AppCompatActivity() {
                 requestAndStart()
             }
         }
-        findViewById<Button>(R.id.testHermes).setOnClickListener { testHermes() }
+        findViewById<Button>(R.id.test).setOnClickListener { testTalk() }
+        findViewById<Button>(R.id.getKey).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+        }
+        findViewById<Button>(R.id.overlay).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName")))
+            }
+        }
         findViewById<Button>(R.id.battery).setOnClickListener { openBatterySettings() }
         findViewById<Button>(R.id.autostart).setOnClickListener { openXiaomiAutostart() }
 
@@ -83,11 +124,39 @@ class MainActivity : AppCompatActivity() {
         renderToggle()
     }
 
+    private fun renderBrain() {
+        val hermes = brain.checkedRadioButtonId == R.id.brainHermes
+        findViewById<View>(R.id.builtinBox).visibility = if (hermes) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.hermesBox).visibility = if (hermes) View.VISIBLE else View.GONE
+    }
+
     private fun save() {
-        prefs.wakeWord = wakeWord.text.toString().ifBlank { "friday" }
+        val newWake = wakeWord.text.toString().ifBlank { "friday" }
+        val newGemini = geminiKey.text.toString().trim()
+        val restart = prefs.enabled && newWake != prefs.wakeWord
+        if (newGemini != prefs.geminiKey) { prefs.cache("models_gemini", ""); prefs.cache("tts_models", "") }
+        if (groqKey.text.toString().trim() != prefs.groqKey) prefs.cache("models_groq", "")
+        prefs.wakeWord = newWake
         prefs.serverUrl = serverUrl.text.toString().ifBlank { "http://127.0.0.1:8642" }
         prefs.apiKey = apiKey.text.toString()
-        prefs.language = if (language.checkedRadioButtonId == R.id.langHi) "hi-IN" else "en-IN"
+        prefs.geminiKey = newGemini
+        prefs.groqKey = groqKey.text.toString()
+        prefs.activeMinutes = activeMinutes.text.toString().toIntOrNull() ?: 10
+        prefs.language = if (language.checkedRadioButtonId == R.id.langEn) "en-IN" else "hi-IN"
+        prefs.brain = if (brain.checkedRadioButtonId == R.id.brainHermes) "hermes" else "builtin"
+        prefs.voiceMode = if (voiceMode.checkedRadioButtonId == R.id.voicePhone) "phone" else "human"
+        prefs.voiceName = voices.getOrNull(voiceName.selectedItemPosition)?.first ?: "Puck"
+        if (restart) { VoiceService.stop(this); prefs.enabled = true; VoiceService.start(this) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        save()
+    }
+
+    override fun onDestroy() {
+        testSpeaker?.shutdown()
+        super.onDestroy()
     }
 
     private fun hasMic() = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
@@ -100,6 +169,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startListening() {
+        if (prefs.brain == "builtin" && prefs.geminiKey.isEmpty()) {
+            Toast.makeText(this, "Add your free Gemini key first (tap Get free Gemini key)", Toast.LENGTH_LONG).show()
+            return
+        }
         prefs.enabled = true
         VoiceService.start(this)
         renderToggle()
@@ -109,17 +182,26 @@ class MainActivity : AppCompatActivity() {
         toggle.text = if (prefs.enabled) "Stop listening" else "Start listening 24x7"
     }
 
-    private fun testHermes() {
+    /** Asks the brain a question and speaks the answer, so the user hears the real voice. */
+    private fun testTalk() {
         save()
-        Toast.makeText(this, "Asking Hermes…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Thinking…", Toast.LENGTH_SHORT).show()
+        val speaker = testSpeaker ?: Speaker(this, prefs, lifecycleScope).also { testSpeaker = it }
         lifecycleScope.launch {
-            val msg = withContext(Dispatchers.IO) {
-                val client = HermesClient(prefs)
-                if (!client.health()) "Hermes not reachable at ${prefs.serverUrl}. In Termux run: hermes gateway"
-                else try { "Hermes says: " + client.ask("Say hello in one short sentence.") }
-                catch (e: Exception) { "Hermes error: ${e.message}" }
+            val q = if (prefs.language.startsWith("hi")) "Mujhe ek line mein hello bolo aur apna naam batao."
+                    else "Say hello in one short sentence and tell me your name."
+            val reply = withContext(Dispatchers.IO) {
+                try {
+                    if (prefs.brain == "hermes") {
+                        val c = HermesClient(prefs)
+                        if (!c.health()) "Hermes not reachable at ${prefs.serverUrl}" else c.ask(q)
+                    } else Brain(prefs, Tools(this@MainActivity, prefs)).ask(q)
+                } catch (e: Exception) { "Error: ${e.message?.take(150)}" }
             }
-            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+            VoiceState.exchange("(test)", reply)
+            if (reply.startsWith("Error") || reply.startsWith("Hermes not"))
+                Toast.makeText(this@MainActivity, reply, Toast.LENGTH_LONG).show()
+            else speaker.speak(reply, prefs.language)
         }
     }
 

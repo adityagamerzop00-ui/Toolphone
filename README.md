@@ -1,3 +1,12 @@
+# Hermes Voice (working name)
+
+## v0.2: works on its own (no Termux)
+- Built-in AI brain: your free Gemini key (Groq optional backup). Phone tools: reminders (spoken), open apps, YouTube, Google search, torch, remember facts.
+- Human voice: Gemini text-to-speech (pick a voice); falls back to the phone's best voice.
+- Conversation mode: after the wake word it stays awake N minutes (default 10), no need to repeat it. Say "bas" / "bye" to end.
+- Any wake word (fuzzy match, e.g. Jarvis/jervis). Hermes Agent server is still available as the advanced brain.
+- Builds are signed with a fixed test key (app/debug.p12) so new APKs install over old ones. Not for Play Store.
+
 # Hermes Voice (working name — brand TBD)
 
 Android voice front end for **Hermes Agent**. Say your own wake word, give a command,
