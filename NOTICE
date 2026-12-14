@@ -18,3 +18,4 @@ talloc (bundled as libtalloc.so). License: LGPL-3.0. Source: https://talloc.samb
 
 Ubuntu base system (downloaded on the phone at first setup from cdimage.ubuntu.com, not shipped in the APK).
 Hermes Agent (installed on the phone at first setup with its official installer). MIT License, Nous Research.
+libandroid-shmem (bundled as libandroid-shmem.so, Termux). License: BSD-3-Clause. Source: https://github.com/termux/libandroid-shmem

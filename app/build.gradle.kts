@@ -11,8 +11,8 @@ android {
         applicationId = "com.hermesvoice.app"   // change when the brand name is final
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
