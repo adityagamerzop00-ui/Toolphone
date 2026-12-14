@@ -1,0 +1,10 @@
+This app is a voice front end for Hermes Agent.
+
+Hermes Agent - Copyright (c) Nous Research
+Licensed under the MIT License: https://github.com/NousResearch/hermes-agent/blob/main/LICENSE
+The full MIT license text must ship with any build that bundles Hermes Agent.
+
+Vosk speech recognition - Copyright (c) Alpha Cephei Inc., Apache License 2.0.
+Vosk models (vosk-model-small-en-in-0.4, vosk-model-small-hi-0.22) - Apache License 2.0.
+
+Not affiliated with Nous Research or Marvel. "Jarvis" is a Marvel trademark and is not used as a product name.

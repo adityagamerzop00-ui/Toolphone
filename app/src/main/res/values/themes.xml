@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.HermesVoice" parent="Theme.Material3.DayNight.NoActionBar" />
+</resources>
