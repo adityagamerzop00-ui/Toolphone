@@ -11,8 +11,8 @@ android {
         applicationId = "com.hermesvoice.app"   // change when the brand name is final
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -40,6 +40,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { viewBinding = false }
+    // proot must be unpacked to nativeLibraryDir: it is the only place Android lets an app run a binary from.
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 
 dependencies {
@@ -52,4 +54,6 @@ dependencies {
     // Vosk offline speech (wake word). Apache-2.0.
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // Unpacks the Linux base system for the on-phone Hermes. Apache-2.0.
+    implementation("org.apache.commons:commons-compress:1.26.2")
 }

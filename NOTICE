@@ -8,3 +8,13 @@ Vosk speech recognition - Copyright (c) Alpha Cephei Inc., Apache License 2.0.
 Vosk models (vosk-model-small-en-in-0.4, vosk-model-small-hi-0.22) - Apache License 2.0.
 
 Not affiliated with Nous Research or Marvel. "Jarvis" is a Marvel trademark and is not used as a product name.
+
+----
+proot (bundled as libproot.so / libproot-loader.so, built by the Termux project)
+License: GPL-2.0. Source: https://github.com/termux/proot (Termux package proot 5.1.107.105).
+It runs as a separate program; the app's own code is not a derivative of it.
+
+talloc (bundled as libtalloc.so). License: LGPL-3.0. Source: https://talloc.samba.org
+
+Ubuntu base system (downloaded on the phone at first setup from cdimage.ubuntu.com, not shipped in the APK).
+Hermes Agent (installed on the phone at first setup with its official installer). MIT License, Nous Research.

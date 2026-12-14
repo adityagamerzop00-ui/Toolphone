@@ -39,6 +39,15 @@ class Brain(private val prefs: Prefs, private val tools: Tools) {
             add(Provider("groq", "https://api.groq.com/openai/v1", prefs.groqKey))
     }
 
+    /** Best Gemini model for agent work (Hermes on the phone): flash, not lite, stable first. */
+    fun agentModel(): String {
+        val p = providers().firstOrNull { it.name == "gemini" } ?: return "gemini-flash-latest"
+        val all = modelsFor(p)
+        return all.firstOrNull { it.contains("flash") && !it.contains("lite") && !it.contains("preview") && !it.contains("exp") }
+            ?: all.firstOrNull { it.contains("flash") && !it.contains("lite") }
+            ?: "gemini-flash-latest"
+    }
+
     private fun systemPrompt(): String {
         val hindi = prefs.language.startsWith("hi")
         val lang = if (hindi)
@@ -159,7 +168,7 @@ class Brain(private val prefs: Prefs, private val tools: Tools) {
         }
         val fallback = if (p.name == "gemini") listOf("gemini-flash-lite-latest", "gemini-flash-latest")
                        else listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
-        val result = (ranked.take(4) + fallback).distinct()
+        val result = (ranked.take(8) + fallback).distinct()
         if (ranked.isNotEmpty()) prefs.cache(cacheKey, (listOf(System.currentTimeMillis().toString()) + result).joinToString("|"))
         return result
     }

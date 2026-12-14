@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceName: Spinner
     private lateinit var geminiKey: EditText
     private lateinit var groqKey: EditText
+    private lateinit var tavilyKey: EditText
     private lateinit var activeMinutes: EditText
     private lateinit var toggle: Button
     private var testSpeaker: Speaker? = null
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         voiceName = findViewById(R.id.voiceName)
         geminiKey = findViewById(R.id.geminiKey)
         groqKey = findViewById(R.id.groqKey)
+        tavilyKey = findViewById(R.id.tavilyKey)
         activeMinutes = findViewById(R.id.activeMinutes)
         toggle = findViewById(R.id.toggle)
 
@@ -77,9 +79,10 @@ class MainActivity : AppCompatActivity() {
         apiKey.setText(prefs.apiKey)
         geminiKey.setText(prefs.geminiKey)
         groqKey.setText(prefs.groqKey)
+        tavilyKey.setText(prefs.tavilyKey)
         activeMinutes.setText(prefs.activeMinutes.toString())
         language.check(if (prefs.language.startsWith("hi")) R.id.langHi else R.id.langEn)
-        brain.check(if (prefs.brain == "hermes") R.id.brainHermes else R.id.brainBuiltin)
+        brain.check(when (prefs.brain) { "hermes" -> R.id.brainHermes; "builtin" -> R.id.brainBuiltin; else -> R.id.brainLocal })
         voiceMode.check(if (prefs.voiceMode == "phone") R.id.voicePhone else R.id.voiceHuman)
         voiceName.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voices.map { it.second })
         voiceName.setSelection(voices.indexOfFirst { it.first == prefs.voiceName }.coerceAtLeast(0))
@@ -100,6 +103,34 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.getKey).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
         }
+        findViewById<Button>(R.id.getTavily).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://app.tavily.com")))
+        }
+        findViewById<Button>(R.id.installHermes).setOnClickListener {
+            save()
+            if (prefs.geminiKey.isEmpty()) {
+                Toast.makeText(this, "Add your free Gemini key first", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                askPerms.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            HermesService.restart(this)
+            Toast.makeText(this, "Hermes is setting up. Keep the app open and internet on.", Toast.LENGTH_LONG).show()
+        }
+        findViewById<Button>(R.id.hermesStop).setOnClickListener { HermesService.stop(this) }
+        findViewById<Button>(R.id.hermesLog).setOnClickListener {
+            val log = HermesRuntime(this).lastLog(40).ifBlank { "No log yet." }
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Hermes log")
+                .setMessage(log)
+                .setPositiveButton("OK", null)
+                .show()
+        }
+        val hermesStatus = findViewById<TextView>(R.id.hermesStatus)
+        if (HermesRuntime(this).installed() && HermesState.status.value.startsWith("Hermes: not installed"))
+            HermesState.set("Hermes: installed (not running)")
+        lifecycleScope.launch { HermesState.status.collect { hermesStatus.text = it } }
         findViewById<Button>(R.id.overlay).setOnClickListener {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -125,9 +156,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderBrain() {
-        val hermes = brain.checkedRadioButtonId == R.id.brainHermes
-        findViewById<View>(R.id.builtinBox).visibility = if (hermes) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.hermesBox).visibility = if (hermes) View.VISIBLE else View.GONE
+        val id = brain.checkedRadioButtonId
+        // Gemini key is always shown: it powers the human voice and the on-phone Hermes too.
+        findViewById<View>(R.id.localBox).visibility = if (id == R.id.brainLocal) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.hermesBox).visibility = if (id == R.id.brainHermes) View.VISIBLE else View.GONE
     }
 
     private fun save() {
@@ -141,9 +173,12 @@ class MainActivity : AppCompatActivity() {
         prefs.apiKey = apiKey.text.toString()
         prefs.geminiKey = newGemini
         prefs.groqKey = groqKey.text.toString()
+        prefs.tavilyKey = tavilyKey.text.toString()
         prefs.activeMinutes = activeMinutes.text.toString().toIntOrNull() ?: 10
         prefs.language = if (language.checkedRadioButtonId == R.id.langEn) "en-IN" else "hi-IN"
-        prefs.brain = if (brain.checkedRadioButtonId == R.id.brainHermes) "hermes" else "builtin"
+        prefs.brain = when (brain.checkedRadioButtonId) {
+            R.id.brainHermes -> "hermes"; R.id.brainBuiltin -> "builtin"; else -> "local"
+        }
         prefs.voiceMode = if (voiceMode.checkedRadioButtonId == R.id.voicePhone) "phone" else "human"
         prefs.voiceName = voices.getOrNull(voiceName.selectedItemPosition)?.first ?: "Puck"
         if (restart) { VoiceService.stop(this); prefs.enabled = true; VoiceService.start(this) }
@@ -169,7 +204,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startListening() {
-        if (prefs.brain == "builtin" && prefs.geminiKey.isEmpty()) {
+        if (prefs.brain != "hermes" && prefs.geminiKey.isEmpty()) {
             Toast.makeText(this, "Add your free Gemini key first (tap Get free Gemini key)", Toast.LENGTH_LONG).show()
             return
         }
@@ -192,9 +227,9 @@ class MainActivity : AppCompatActivity() {
                     else "Say hello in one short sentence and tell me your name."
             val reply = withContext(Dispatchers.IO) {
                 try {
-                    if (prefs.brain == "hermes") {
+                    if (prefs.usesHermes()) {
                         val c = HermesClient(prefs)
-                        if (!c.health()) "Hermes not reachable at ${prefs.serverUrl}" else c.ask(q)
+                        if (!c.health()) "Hermes not reachable at ${prefs.hermesUrl()}. Tap Install / start Hermes and wait for ✓" else c.ask(q)
                     } else Brain(prefs, Tools(this@MainActivity, prefs)).ask(q)
                 } catch (e: Exception) { "Error: ${e.message?.take(150)}" }
             }

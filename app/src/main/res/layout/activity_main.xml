@@ -86,15 +86,20 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
             <RadioButton
+                android:id="@+id/brainLocal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hermes on this phone (real automation, no Termux)" />
+            <RadioButton
                 android:id="@+id/brainBuiltin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Built-in AI (no Termux needed)" />
+                android:text="Quick AI (chat + phone tools only)" />
             <RadioButton
                 android:id="@+id/brainHermes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Hermes Agent server (advanced)" />
+                android:text="Hermes on a server (advanced)" />
         </RadioGroup>
 
         <LinearLayout
@@ -107,7 +112,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Free Gemini API key (needed)">
+                android:hint="Free Gemini API key (needed for brain + voice)">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/geminiKey"
                     android:layout_width="match_parent"
@@ -132,6 +137,65 @@
                     android:layout_height="wrap_content"
                     android:inputType="textPassword" />
             </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/localBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Free Tavily key for web search (optional)">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/tavilyKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <Button
+                android:id="@+id/getTavily"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Get free Tavily key →" />
+
+            <TextView
+                android:id="@+id/hermesStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Hermes: not installed"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/installHermes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Install / start Hermes (first time ~10 min, ~1.5 GB)" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/hermesLog"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Show log" />
+                <Button
+                    android:id="@+id/hermesStop"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Stop Hermes" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

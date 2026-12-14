@@ -108,6 +108,7 @@ class VoiceService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (prefs.brain == "local") HermesService.start(this)
         if (!started) {
             started = true
             acquireWakeLock()
@@ -203,7 +204,7 @@ class VoiceService : Service() {
         scope.launch {
             val reply = try {
                 withContext(Dispatchers.IO) {
-                    if (prefs.brain == "hermes") hermes.ask(text) else brain.ask(text)
+                    if (prefs.usesHermes()) hermes.ask(text) else brain.ask(text)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "brain", e)
@@ -223,6 +224,8 @@ class VoiceService : Service() {
         val hi = prefs.language.startsWith("hi")
         val m = e.message.orEmpty()
         return when {
+            prefs.brain == "local" ->
+                if (hi) "Hermes abhi start ho raha hai ya band hai, app khol ke dekho." else "Hermes on the phone isn't ready yet, please check the app."
             prefs.brain == "hermes" ->
                 if (hi) "Hermes server se connect nahi ho paaya." else "I couldn't reach the Hermes server."
             m.contains("429") ->

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 class HermesClient(private val prefs: Prefs) {
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.MINUTES) // agent tasks (GitHub, YouTube checks) can take a while
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
@@ -39,10 +39,10 @@ class HermesClient(private val prefs: Prefs) {
                 .put(JSONObject().put("role", "user").put("content", userText)))
 
         val req = Request.Builder()
-            .url(prefs.serverUrl + "/v1/chat/completions")
+            .url(prefs.hermesUrl() + "/v1/chat/completions")
             .header("Content-Type", "application/json")
             .header("X-Hermes-Session-Id", prefs.sessionId) // keeps one ongoing conversation
-            .apply { if (prefs.apiKey.isNotEmpty()) header("Authorization", "Bearer ${prefs.apiKey}") }
+            .apply { if (prefs.hermesKey().isNotEmpty()) header("Authorization", "Bearer ${prefs.hermesKey()}") }
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -58,7 +58,7 @@ class HermesClient(private val prefs: Prefs) {
 
     /** Quick check used by the Test button. */
     fun health(): Boolean {
-        val req = Request.Builder().url(prefs.serverUrl + "/health").build()
+        val req = Request.Builder().url(prefs.hermesUrl() + "/health").build()
         return try { http.newCall(req).execute().use { it.isSuccessful } } catch (e: Exception) { false }
     }
 }

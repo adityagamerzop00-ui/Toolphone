@@ -20,9 +20,9 @@ class Prefs(context: Context) {
         get() = str("language", "hi-IN")
         set(v) = put("language", v)
 
-    /** "builtin" = app's own AI (no Termux). "hermes" = a Hermes Agent server. */
+    /** "local" = real Hermes running inside this app. "builtin" = quick AI, no Hermes. "hermes" = a Hermes server. */
     var brain: String
-        get() = str("brain", "builtin")
+        get() = str("brain", "local")
         set(v) = put("brain", v)
 
     var geminiKey: String
@@ -56,6 +56,28 @@ class Prefs(context: Context) {
     var apiKey: String
         get() = str("api_key", "")
         set(v) = put("api_key", v.trim())
+
+    /** Free web search for Hermes (tavily.com, 1,000 searches a month). */
+    var tavilyKey: String
+        get() = str("tavily_key", "")
+        set(v) = put("tavily_key", v.trim())
+
+    /** Secret between the app and its own on-phone Hermes. Generated once. */
+    val localKey: String
+        get() {
+            val existing = sp.getString("local_key", null)
+            if (existing != null) return existing
+            val k = "hv-" + UUID.randomUUID().toString().replace("-", "")
+            sp.edit().putString("local_key", k).apply()
+            return k
+        }
+
+    /** True when replies come from Hermes (on this phone or a server). */
+    fun usesHermes() = brain == "local" || brain == "hermes"
+
+    /** Where to reach Hermes for the current brain. */
+    fun hermesUrl() = if (brain == "local") "http://127.0.0.1:${HermesRuntime.PORT}" else serverUrl
+    fun hermesKey() = if (brain == "local") localKey else apiKey
 
     /** User switched listening on. Used for boot start and resume. */
     var enabled: Boolean
